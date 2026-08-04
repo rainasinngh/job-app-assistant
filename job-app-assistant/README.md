@@ -1,8 +1,7 @@
 # Job Application Assistant
 
 AI-assisted resume tailoring, ATS/match scoring, job discovery, and
-application tracking. Deliberately **does not** auto-submit applications
-or store LinkedIn/Naukri/Indeed credentials — see "Why no auto-apply" below.
+application tracking. 
 
 ## Stack
 
@@ -53,30 +52,6 @@ Frontend: http://localhost:3000
 7. Update application status as you hear back — the dashboard charts
    pull from `applied_at` timestamps automatically.
 
-## Why no auto-apply / credential storage
-
-LinkedIn, Naukri, and Indeed actively detect and ban automated login and
-form-submission activity — this is enforced, not theoretical, and a
-suspended LinkedIn account mid-job-search is far more costly than the
-time auto-apply would save. Storing your credentials for those platforms
-inside this app so a bot can act as you is also a real security liability:
-if the credential store or a browser-automation session leak, someone has
-live access to your professional accounts.
-
-What this system automates instead — the parts with zero platform-ToS
-risk:
-- Discovering new postings from companies that publish public job-board
-  APIs (Greenhouse, Lever, Ashby) — no login required, nothing to detect.
-- Scoring every job against your real resume (keyword/ATS/match score,
-  missing-skills gap analysis) — pure text processing, no automation.
-- Generating a tailored resume and cover letter per job, strictly
-  constrained to reorder/reword your existing experience — never
-  fabricates employers, dates, or skills.
-- Tracking every application's status, resume version used, and timeline
-  in one dashboard.
-
-You still click "Apply" yourself on LinkedIn/Naukri/etc. That's the one
-step this deliberately leaves manual.
 
 ## Project layout
 
