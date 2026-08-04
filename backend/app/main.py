@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, jobs, resumes, applications, dashboard
+from app.api.routes import auth, jobs, resumes, applications, dashboard, tailoring_tasks
 from app.services.scheduler import start_scheduler, stop_scheduler
 
 
@@ -28,6 +28,7 @@ app.include_router(auth.router)
 app.include_router(jobs.router)
 app.include_router(resumes.router)
 app.include_router(applications.router)
+app.include_router(tailoring_tasks.router)
 app.include_router(dashboard.router)
 
 

@@ -32,7 +32,10 @@ class Application(Base):
         Enum(ApplicationStatus), default=ApplicationStatus.pending, nullable=False
     )
     cover_letter_text: Mapped[str] = mapped_column(Text, nullable=True)
+    cover_letter_pdf_path: Mapped[str] = mapped_column(String(500), nullable=True)
+    ai_version: Mapped[str] = mapped_column(String(100), nullable=True, default="claude-3-5-sonnet")
     notes: Mapped[str] = mapped_column(Text, nullable=True)
+
 
     applied_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     status_updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

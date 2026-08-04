@@ -16,7 +16,10 @@ class ResumeOut(BaseModel):
     skills_order: Optional[str] = None
     ats_score: Optional[float] = None
     keyword_score: Optional[float] = None
+    pdf_path: Optional[str] = None
+    ai_version: Optional[str] = None
     created_at: datetime
+
 
 
 class TailorRequest(BaseModel):
@@ -26,3 +29,12 @@ class TailorRequest(BaseModel):
 class TailorFreeformRequest(BaseModel):
     job_description: str
     label: str = "Untitled"
+
+
+class TailorPreviewRequest(BaseModel):
+    job_id: Optional[str] = None
+    job_title: Optional[str] = None
+    company: Optional[str] = None
+    job_description: Optional[str] = None
+    apply_url: Optional[str] = None
+

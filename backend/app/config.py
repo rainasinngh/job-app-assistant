@@ -17,9 +17,16 @@ class Settings(BaseSettings):
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    # LLM provider — "groq" is free (no card required), "anthropic" needs paid credits
+    LLM_PROVIDER: str = "groq"
+
     # Anthropic
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-sonnet-4-6"
+
+    # Groq (free tier — https://console.groq.com)
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     # Job discovery — public ATS APIs only (no scraping/login automation)
     GREENHOUSE_BOARD_TOKENS: str = ""  # comma-separated, e.g. "stripe,airbnb"

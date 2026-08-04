@@ -13,6 +13,13 @@ class JobSource(str, enum.Enum):
     greenhouse = "greenhouse"
     lever = "lever"
     ashby = "ashby"
+    smartrecruiters = "smartrecruiters"
+    workday = "workday"
+    google_jobs = "google_jobs"
+    indeed = "indeed"
+    linkedin = "linkedin"
+    remotive = "remotive"
+    arbeitnow = "arbeitnow"
     manual = "manual"
 
 
@@ -31,10 +38,14 @@ class Job(Base):
     company: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=True)
     remote: Mapped[bool] = mapped_column(default=False)
+    work_mode: Mapped[str] = mapped_column(String(50), nullable=True, default="onsite")  # remote, hybrid, onsite
+    job_type: Mapped[str] = mapped_column(String(50), nullable=True)  # full-time, part-time, contract
+    experience_level: Mapped[str] = mapped_column(String(50), nullable=True)  # entry, mid, senior, lead
 
     description: Mapped[str] = mapped_column(Text, nullable=True)
     apply_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     posted_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+
     discovered_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     # Scoring, computed once a user runs matching against this job

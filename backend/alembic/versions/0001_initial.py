@@ -14,10 +14,11 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
-job_source_enum = postgresql.ENUM("greenhouse", "lever", "ashby", "manual", name="jobsource")
+job_source_enum = postgresql.ENUM("greenhouse", "lever", "ashby", "manual", name="jobsource", create_type=False)
 application_status_enum = postgresql.ENUM(
     "pending", "applied", "rejected", "interview", "offer", "withdrawn", "duplicate", "failed",
     name="applicationstatus",
+    create_type=False,
 )
 
 

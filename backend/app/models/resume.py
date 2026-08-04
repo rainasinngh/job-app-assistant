@@ -29,6 +29,9 @@ class Resume(Base):
 
     ats_score: Mapped[float] = mapped_column(Float, nullable=True)
     keyword_score: Mapped[float] = mapped_column(Float, nullable=True)
+    pdf_path: Mapped[str] = mapped_column(String(500), nullable=True)
+    ai_version: Mapped[str] = mapped_column(String(100), nullable=True, default="claude-3-5-sonnet")
+
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

@@ -20,6 +20,18 @@ class User(Base):
     # single source of truth for real experience — the AI is only ever
     # allowed to reorder/reword this, never invent new content.
     base_resume_text: Mapped[str] = mapped_column(Text, nullable=True)
+    base_resume_pdf_path: Mapped[str] = mapped_column(String(500), nullable=True)
+    base_resume_filename: Mapped[str] = mapped_column(String(255), nullable=True)
+
+
+    # Search profile — drives what job discovery pulls for this user.
+    # Stored as comma-separated text for simplicity (matches how the
+    # underlying .env defaults were already shaped).
+    target_roles: Mapped[str] = mapped_column(Text, nullable=True)       # e.g. "platform engineer,cloud infrastructure engineer"
+    target_locations: Mapped[str] = mapped_column(Text, nullable=True)   # e.g. "remote,delhi,noida,bengaluru"
+    target_skills: Mapped[str] = mapped_column(Text, nullable=True)      # e.g. "terraform,kubernetes,aks,azure"
+    min_experience_years: Mapped[int] = mapped_column(nullable=True)
+    remote_only: Mapped[bool] = mapped_column(default=False)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
