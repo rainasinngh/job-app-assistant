@@ -28,7 +28,7 @@ services:
       DATABASE_URL: postgresql://jobapp:jobapp@db:5432/jobapp
       REDIS_URL: redis://redis:6379/0
     ports:
-      - "8000:8000"
+      - "8001:8000"
     depends_on:
       db:
         condition: service_healthy
