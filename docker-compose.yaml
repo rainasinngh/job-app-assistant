@@ -34,9 +34,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    volumes:
-      - ./backend:/app
-
+    
   frontend:
     build: ./frontend
     environment:
@@ -45,12 +43,6 @@ services:
       - "3000:3000"
     depends_on:
       - backend
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-      # Do not share Next's generated cache between the host and Linux container.
-      # Cross-platform stale chunks otherwise produce /_next/*.js 404 responses.
-      - /app/.next
-
+    
 volumes:
   db_data:
