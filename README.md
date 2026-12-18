@@ -87,3 +87,29 @@ this purpose. Add as many as you want, comma-separated.
 Run `pytest` from `backend/` — see `tests/` for scoring and tailoring
 service unit tests (scoring is pure functions and fully covered;
 tailoring tests mock the Anthropic client).
+
+## Jenkins CI and Coolify deployment
+
+The root `Jenkinsfile` runs backend pytest, frontend TypeScript and production
+compilation checks, and a GitLeaks secret scan in short lived Docker
+containers. It archives check logs, the GitLeaks JSON report, and the backend
+JUnit report under `ci-artifacts/`, then builds the backend and frontend Docker
+images only after all checks pass. The pipeline removes its check containers
+on success, failure, or interruption. The GitLeaks scan examines the Git
+history available in the Jenkins checkout; configure Jenkins for a full clone
+if the scan needs to cover all repository history.
+
+Configure a Jenkins agent with Docker CLI access to its Docker daemon and
+permission to mount the checked out workspace into containers. No Jenkins
+Docker Pipeline plugin is required. The images are currently tagged locally
+with the Git commit (or build number); add registry credentials and a push
+stage if Coolify will deploy prebuilt images from a registry.
+
+For Coolify, connect the repository and configure the backend and frontend as
+separate Dockerfile applications (`backend/Dockerfile` and
+`frontend/Dockerfile`). Configure the backend environment variables and
+PostgreSQL/Redis services in Coolify. Set the frontend's
+`NEXT_PUBLIC_API_BASE_URL` to the public backend URL. Coolify can build and
+deploy from the repository after Jenkins validates it; the Jenkins pipeline
+does not trigger a Coolify deployment because no Coolify webhook or registry
+details are configured here.
