@@ -120,7 +120,7 @@ jobs:
           docker build -t "job-app-assistant-frontend:${GITHUB_SHA}" ./frontend
 
       - name: Log in to JFrog Artifactory
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           ARTIFACTORY_REGISTRY_INPUT: ${{ vars.ARTIFACTORY_REGISTRY }}
           ARTIFACTORY_DOCKER_REPOSITORY_INPUT: ${{ vars.ARTIFACTORY_DOCKER_REPOSITORY }}
@@ -146,12 +146,12 @@ jobs:
             --username "$ARTIFACTORY_USERNAME" --password-stdin
 
       - name: Push images to JFrog Artifactory
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
           for image in backend frontend; do
             local_image="job-app-assistant-${image}:${GITHUB_SHA}"
-            remote_image="${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-${image}:${GITHUB_SHA}"
+            remote_image="${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-${image}:latest"
             docker tag "$local_image" "$remote_image"
             docker push "$remote_image"
           done
@@ -181,8 +181,8 @@ jobs:
             >/dev/null 2>&1 || true
           if [ -n "${ARTIFACTORY_REGISTRY:-}" ] && [ -n "${ARTIFACTORY_DOCKER_REPOSITORY:-}" ]; then
             docker image rm \
-              "${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-backend:${GITHUB_SHA}" \
-              "${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-frontend:${GITHUB_SHA}" \
+              "${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-backend:latest" \
+              "${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-frontend:latest" \
               >/dev/null 2>&1 || true
           fi
           if [ -n "${ARTIFACTORY_REGISTRY:-}" ]; then

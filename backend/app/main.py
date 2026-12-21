@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import get_settings
 from app.api.routes import auth, jobs, resumes, applications, dashboard, tailoring_tasks
 from app.services.scheduler import start_scheduler, stop_scheduler
 
@@ -15,10 +16,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Job Application Assistant", version="1.0.0", lifespan=lifespan)
+settings = get_settings()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

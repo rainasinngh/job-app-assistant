@@ -22,7 +22,9 @@ cp backend/.env.example backend/.env
 
 cp frontend/.env.local.example frontend/.env.local
 
-docker compose up --build
+# docker-compose.yaml pulls the images from Artifact Keeper.
+# Set its required Compose variables and log into the registry before starting it.
+docker compose up -d
 ```
 
 Backend: http://localhost:8000/docs (OpenAPI/Swagger)
@@ -102,10 +104,12 @@ if the scan needs to cover all repository history.
 The equivalent GitHub Actions workflow is `.github/workflows/ci.yml`. It runs
 on pushes, pull requests, or manual dispatch, scans full Git history, and
 uploads the check logs and reports as a workflow artifact (kept for 14 days).
-It builds both Docker images after the checks pass and pushes them to JFrog
-Artifactory on `push` events. Pull requests and manual runs build but do not
-push images. Set these repository variables and secrets in GitHub before
-pushes can publish images:
+It builds both Docker images after the check stages run and pushes them to
+JFrog Artifactory on pushes to `main`. Pull requests and manual runs build but
+do not push images. The image names are `job-app-assistant-backend` and
+`job-app-assistant-frontend`; main branch pushes publish the `latest` tag.
+Set these repository variables and secrets in GitHub before pushes can publish
+images:
 
 - Variables: `ARTIFACTORY_REGISTRY` (host and optional port, without `https://`)
   and `ARTIFACTORY_DOCKER_REPOSITORY` (the Docker repository key).
@@ -123,10 +127,10 @@ block image builds. Each check has a time limit, and the overall job is limited
 to 30 minutes. Image build and configured Artifactory push failures still fail
 the workflow.
 
-Images are published as
-`<registry>/<repository>/job-app-assistant-backend:<commit-sha>` and
-`<registry>/<repository>/job-app-assistant-frontend:<commit-sha>`. The workflow
-does not trigger Coolify deployment.
+Images are published under
+`<registry>/<repository>/job-app-assistant-backend:latest` and
+`<registry>/<repository>/job-app-assistant-frontend:latest`. The workflow does
+not trigger Coolify deployment.
 
 The workflow targets a self-hosted Linux runner with Docker CLI and daemon
 access, permission to mount the runner workspace into containers, and network
@@ -142,11 +146,14 @@ Docker Pipeline plugin is required. The images are currently tagged locally
 with the Git commit (or build number); add registry credentials and a push
 stage if Coolify will deploy prebuilt images from a registry.
 
-For Coolify, connect the repository and configure the backend and frontend as
-separate Dockerfile applications (`backend/Dockerfile` and
-`frontend/Dockerfile`). Configure the backend environment variables and
-PostgreSQL/Redis services in Coolify. Set the frontend's
-`NEXT_PUBLIC_API_BASE_URL` to the public backend URL. Coolify can build and
-deploy from the repository after Jenkins validates it; the Jenkins pipeline
-does not trigger a Coolify deployment because no Coolify webhook or registry
-details are configured here.
+For Coolify, use the root `docker-compose.yaml`, configure the Artifact Keeper
+registry credentials on the Coolify deployment server, and set the required
+Compose variables in Coolify. `IMAGE_TAG` defaults to `latest`. Configure
+Coolify domains for `frontend:3000` and `backend:8000`; set
+`NEXT_PUBLIC_API_BASE_URL` to the public API URL and `CORS_ORIGINS` to the
+public frontend origin. Required deployment variables are
+`ARTIFACTORY_REGISTRY`, `ARTIFACTORY_DOCKER_REPOSITORY`, `POSTGRES_PASSWORD`,
+`SECRET_KEY`, `NEXT_PUBLIC_API_BASE_URL`, and `CORS_ORIGINS`. Generate
+`POSTGRES_PASSWORD` with `openssl rand -hex 32` so it is safe to embed in the
+internal database URL. Set optional LLM provider credentials (`GROQ_API_KEY`
+or `ANTHROPIC_API_KEY`) in Coolify as needed.

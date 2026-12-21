@@ -1,48 +1,57 @@
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: jobapp
-      POSTGRES_PASSWORD: jobapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}
       POSTGRES_DB: jobapp
-    ports:
-      - "5432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U jobapp"]
+      test: ["CMD-SHELL", "pg_isready -U jobapp -d jobapp"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    restart: unless-stopped
 
   backend:
-    build: ./backend
-    env_file:
-      - ./backend/.env
+    image: "${ARTIFACTORY_REGISTRY:?Set ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY:?Set ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-backend:${IMAGE_TAG:-latest}"
+    pull_policy: always
+    restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://jobapp:jobapp@db:5432/jobapp
+      ENV: production
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in Coolify}
+      DATABASE_URL: postgresql://jobapp:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}@db:5432/jobapp
       REDIS_URL: redis://redis:6379/0
-    ports:
-      - "8001:8000"
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to the frontend URL in Coolify}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    volumes:
+      - backend_storage:/app/storage
+    expose:
+      - "8000"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_started
-    
+
   frontend:
-    build: ./frontend
+    image: "${ARTIFACTORY_REGISTRY:?Set ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY:?Set ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-frontend:${IMAGE_TAG:-latest}"
+    pull_policy: always
+    restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
-    ports:
-      - "3000:3000"
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:?Set NEXT_PUBLIC_API_BASE_URL to the API URL in Coolify}
+    expose:
+      - "3000"
     depends_on:
       - backend
-    
+
 volumes:
   db_data:
+  backend_storage:
