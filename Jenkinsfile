@@ -5,6 +5,7 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '20'))
+        skipDefaultCheckout(true)
     }
 
     environment {
@@ -13,8 +14,15 @@ pipeline {
     }
 
     stages {
-        stage('Prepare') {
+        stage('Workspace ownership and checkout') {
             steps {
+                sh '''#!/bin/bash
+                    set -euo pipefail
+                    docker run --rm \
+                      -v "$WORKSPACE:/workspace" \
+                      alpine:3.21 chown -R "$(id -u):$(id -g)" /workspace
+                '''
+                checkout scm
                 sh 'rm -rf "$CI_ARTIFACTS" && mkdir -p "$CI_ARTIFACTS/backend" "$CI_ARTIFACTS/frontend" "$CI_ARTIFACTS/gitleaks"'
             }
         }
@@ -28,11 +36,13 @@ pipeline {
                     trap cleanup EXIT INT TERM
                     docker rm -f "$name" >/dev/null 2>&1 || true
                     docker run --name "$name" \
+                      --user "$(id -u):$(id -g)" \
                       -v "$WORKSPACE:/workspace" -w /workspace/backend \
                       -e SECRET_KEY=ci-only-secret -e DATABASE_URL=sqlite:///./ci.db \
                       python:3.12-slim sh -lc '
-                        python -m pip install --disable-pip-version-check -r requirements.txt &&
-                        python -m pytest --junitxml=/workspace/ci-artifacts/backend/junit.xml
+                        python -m venv /tmp/ci-venv &&
+                        /tmp/ci-venv/bin/pip install --disable-pip-version-check -r requirements.txt &&
+                        /tmp/ci-venv/bin/python -m pytest --junitxml=/workspace/ci-artifacts/backend/junit.xml
                       ' 2>&1 | tee "$CI_ARTIFACTS/backend/checks.log"
                 '''
             }
@@ -47,9 +57,11 @@ pipeline {
                     trap cleanup EXIT INT TERM
                     docker rm -f "$name" >/dev/null 2>&1 || true
                     docker run --name "$name" \
+                      --user "$(id -u):$(id -g)" \
                       -v "$WORKSPACE:/workspace" -w /workspace/frontend \
-                      -e NEXT_TELEMETRY_DISABLED=1 node:20-slim bash -lc '
+                      -e HOME=/tmp/ci-home -e NEXT_TELEMETRY_DISABLED=1 node:20-slim bash -lc '
                         set -euo pipefail
+                        mkdir -p "$HOME"
                         npm ci
                         npx tsc --noEmit
                         npm run build
@@ -67,6 +79,7 @@ pipeline {
                     trap cleanup EXIT INT TERM
                     docker rm -f "$name" >/dev/null 2>&1 || true
                     docker run --name "$name" \
+                      --user "$(id -u):$(id -g)" \
                       -v "$WORKSPACE:/workspace" -w /workspace \
                       ghcr.io/gitleaks/gitleaks:v8.24.2 \
                       git . --report-format json \

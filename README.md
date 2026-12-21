@@ -111,6 +111,17 @@ pushes can publish images:
   and `ARTIFACTORY_DOCKER_REPOSITORY` (the Docker repository key).
 - Secrets: `ARTIFACTORY_USERNAME` and `ARTIFACTORY_ACCESS_TOKEN` (an Artifactory
   access token with permission to push to that repository).
+- SonarQube: set `SONAR_HOST_URL` as a repository variable and `SONAR_TOKEN` as
+  a repository secret. Create a project with key `job-app-assistant` on that
+  server and grant the token analysis permission. The SonarQube scan uploads
+  analysis on pushes and manual dispatches; it is skipped on pull requests
+  until the server edition and PR analysis support are known.
+
+During initial setup, backend tests, frontend checks, GitLeaks, and SonarQube
+are advisory in GitHub Actions: failures are shown in their logs but do not
+block image builds. Each check has a time limit, and the overall job is limited
+to 30 minutes. Image build and configured Artifactory push failures still fail
+the workflow.
 
 Images are published as
 `<registry>/<repository>/job-app-assistant-backend:<commit-sha>` and
@@ -120,8 +131,10 @@ does not trigger Coolify deployment.
 The workflow targets a self-hosted Linux runner with Docker CLI and daemon
 access, permission to mount the runner workspace into containers, and network
 access to package registries, GitHub Container Registry, and your Artifactory
-host. It removes its check containers, local image tags, and Artifactory Docker
-login at the end of each run.
+host. It repairs workspace ownership from prior runs before checkout, runs
+workspace-writing containers as the runner user, and removes its check
+containers, local image tags, and Artifactory Docker login at the end of each
+run.
 
 Configure a Jenkins agent with Docker CLI access to its Docker daemon and
 permission to mount the checked out workspace into containers. No Jenkins
