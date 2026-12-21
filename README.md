@@ -99,6 +99,30 @@ on success, failure, or interruption. The GitLeaks scan examines the Git
 history available in the Jenkins checkout; configure Jenkins for a full clone
 if the scan needs to cover all repository history.
 
+The equivalent GitHub Actions workflow is `.github/workflows/ci.yml`. It runs
+on pushes, pull requests, or manual dispatch, scans full Git history, and
+uploads the check logs and reports as a workflow artifact (kept for 14 days).
+It builds both Docker images after the checks pass and pushes them to JFrog
+Artifactory on `push` events. Pull requests and manual runs build but do not
+push images. Set these repository variables and secrets in GitHub before
+pushes can publish images:
+
+- Variables: `ARTIFACTORY_REGISTRY` (host and optional port, without `https://`)
+  and `ARTIFACTORY_DOCKER_REPOSITORY` (the Docker repository key).
+- Secrets: `ARTIFACTORY_USERNAME` and `ARTIFACTORY_ACCESS_TOKEN` (an Artifactory
+  access token with permission to push to that repository).
+
+Images are published as
+`<registry>/<repository>/job-app-assistant-backend:<commit-sha>` and
+`<registry>/<repository>/job-app-assistant-frontend:<commit-sha>`. The workflow
+does not trigger Coolify deployment.
+
+The workflow targets a self-hosted Linux runner with Docker CLI and daemon
+access, permission to mount the runner workspace into containers, and network
+access to package registries, GitHub Container Registry, and your Artifactory
+host. It removes its check containers, local image tags, and Artifactory Docker
+login at the end of each run.
+
 Configure a Jenkins agent with Docker CLI access to its Docker daemon and
 permission to mount the checked out workspace into containers. No Jenkins
 Docker Pipeline plugin is required. The images are currently tagged locally

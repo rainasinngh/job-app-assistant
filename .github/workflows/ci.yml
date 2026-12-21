@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks-and-build:
+    name: Checks and image build
+    runs-on: self-hosted
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare artifact directories
+        run: mkdir -p ci-artifacts/backend ci-artifacts/frontend ci-artifacts/gitleaks
+
+      - name: Backend tests
+        run: |
+          set -euo pipefail
+          name="jobapp-backend-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT INT TERM
+          docker run --name "$name" \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/backend \
+            -e SECRET_KEY=ci-only-secret -e DATABASE_URL=sqlite:///./ci.db \
+            python:3.12-slim sh -lc '
+              python -m pip install --disable-pip-version-check -r requirements.txt &&
+              python -m pytest --junitxml=/workspace/ci-artifacts/backend/junit.xml
+            ' 2>&1 | tee ci-artifacts/backend/checks.log
+
+      - name: Frontend typecheck and production build
+        run: |
+          set -euo pipefail
+          name="jobapp-frontend-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT INT TERM
+          docker run --name "$name" \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace/frontend \
+            -e NEXT_TELEMETRY_DISABLED=1 node:20-slim bash -lc '
+              set -euo pipefail
+              npm ci
+              npx tsc --noEmit
+              npm run build
+            ' 2>&1 | tee ci-artifacts/frontend/checks.log
+
+      - name: Scan Git history for secrets
+        run: |
+          set -euo pipefail
+          name="jobapp-gitleaks-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT INT TERM
+          docker run --name "$name" \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            ghcr.io/gitleaks/gitleaks:v8.24.2 \
+            git . --report-format json \
+            --report-path /workspace/ci-artifacts/gitleaks/report.json \
+            --redact --exit-code 1 \
+            2>&1 | tee ci-artifacts/gitleaks/checks.log
+
+      - name: Build backend and frontend images
+        run: |
+          set -euo pipefail
+          docker build -t "job-app-assistant-backend:${GITHUB_SHA}" ./backend
+          docker build -t "job-app-assistant-frontend:${GITHUB_SHA}" ./frontend
+
+      - name: Log in to JFrog Artifactory
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ARTIFACTORY_REGISTRY }}
+          username: ${{ secrets.ARTIFACTORY_USERNAME }}
+          password: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
+          logout: true
+
+      - name: Push images to JFrog Artifactory
+        if: github.event_name == 'push'
+        env:
+          ARTIFACTORY_REGISTRY: ${{ vars.ARTIFACTORY_REGISTRY }}
+          ARTIFACTORY_DOCKER_REPOSITORY: ${{ vars.ARTIFACTORY_DOCKER_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          for image in backend frontend; do
+            local_image="job-app-assistant-${image}:${GITHUB_SHA}"
+            remote_image="${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-${image}:${GITHUB_SHA}"
+            docker tag "$local_image" "$remote_image"
+            docker push "$remote_image"
+          done
+
+      - name: Upload CI reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-artifacts-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Remove any remaining check containers
+        if: always()
+        run: |
+          set -u
+          docker rm -f \
+            "jobapp-backend-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            "jobapp-frontend-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            "jobapp-gitleaks-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            >/dev/null 2>&1 || true
+          docker image rm \
+            "job-app-assistant-backend:${GITHUB_SHA}" \
+            "job-app-assistant-frontend:${GITHUB_SHA}" \
+            >/dev/null 2>&1 || true
+          if [ -n "${ARTIFACTORY_REGISTRY:-}" ] && [ -n "${ARTIFACTORY_DOCKER_REPOSITORY:-}" ]; then
+            docker image rm \
+              "${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-backend:${GITHUB_SHA}" \
+              "${ARTIFACTORY_REGISTRY}/${ARTIFACTORY_DOCKER_REPOSITORY}/job-app-assistant-frontend:${GITHUB_SHA}" \
+              >/dev/null 2>&1 || true
+          fi
+          if [ -n "${ARTIFACTORY_REGISTRY:-}" ]; then
+            docker logout "$ARTIFACTORY_REGISTRY" >/dev/null 2>&1 || true
+          fi
+        env:
+          ARTIFACTORY_REGISTRY: ${{ vars.ARTIFACTORY_REGISTRY }}
+          ARTIFACTORY_DOCKER_REPOSITORY: ${{ vars.ARTIFACTORY_DOCKER_REPOSITORY }}
