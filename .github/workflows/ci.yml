@@ -17,11 +17,11 @@ jobs:
     name: Checks and image build
     runs-on: self-hosted
     timeout-minutes: 30
-    env:
-      DOCKER_CONFIG: ${{ runner.temp }}/docker-config
     steps:
       - name: Repair workspace ownership from previous runs
         run: |
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
           mkdir -p "$DOCKER_CONFIG"
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
