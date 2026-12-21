@@ -104,6 +104,7 @@ jobs:
           trap cleanup EXIT INT TERM
           docker rm -f "$name" >/dev/null 2>&1 || true
           timeout 10m docker run --name "$name" \
+            --network host \
             --user "$(id -u):$(id -g)" \
             -v "$GITHUB_WORKSPACE:/usr/src" -w /usr/src \
             -e SONAR_HOST_URL -e SONAR_TOKEN -e SONAR_USER_HOME=/tmp/sonar \
@@ -120,18 +121,32 @@ jobs:
 
       - name: Log in to JFrog Artifactory
         if: github.event_name == 'push'
-        uses: docker/login-action@v4
-        with:
-          registry: ${{ vars.ARTIFACTORY_REGISTRY }}
-          username: ${{ secrets.ARTIFACTORY_USERNAME }}
-          password: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
-          logout: true
+        env:
+          ARTIFACTORY_REGISTRY_INPUT: ${{ vars.ARTIFACTORY_REGISTRY }}
+          ARTIFACTORY_DOCKER_REPOSITORY_INPUT: ${{ vars.ARTIFACTORY_DOCKER_REPOSITORY }}
+          ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+          ARTIFACTORY_ACCESS_TOKEN: ${{ secrets.ARTIFACTORY_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          registry="$ARTIFACTORY_REGISTRY_INPUT"
+          registry="${registry#https://}"
+          registry="${registry#http://}"
+          registry="${registry%/}"
+          repository="${ARTIFACTORY_DOCKER_REPOSITORY_INPUT#/}"
+          repository="${repository%/}"
+          : "${registry:?Set ARTIFACTORY_REGISTRY to the registry host only}"
+          : "${repository:?Set ARTIFACTORY_DOCKER_REPOSITORY to the repository key}"
+          if [[ "$registry" == */* ]]; then
+            echo "ARTIFACTORY_REGISTRY must be a host and optional port, without a path" >&2
+            exit 1
+          fi
+          echo "ARTIFACTORY_REGISTRY=$registry" >> "$GITHUB_ENV"
+          echo "ARTIFACTORY_DOCKER_REPOSITORY=$repository" >> "$GITHUB_ENV"
+          printf '%s' "$ARTIFACTORY_ACCESS_TOKEN" | docker login "$registry" \
+            --username "$ARTIFACTORY_USERNAME" --password-stdin
 
       - name: Push images to JFrog Artifactory
         if: github.event_name == 'push'
-        env:
-          ARTIFACTORY_REGISTRY: ${{ vars.ARTIFACTORY_REGISTRY }}
-          ARTIFACTORY_DOCKER_REPOSITORY: ${{ vars.ARTIFACTORY_DOCKER_REPOSITORY }}
         run: |
           set -euo pipefail
           for image in backend frontend; do
@@ -173,6 +188,3 @@ jobs:
           if [ -n "${ARTIFACTORY_REGISTRY:-}" ]; then
             docker logout "$ARTIFACTORY_REGISTRY" >/dev/null 2>&1 || true
           fi
-        env:
-          ARTIFACTORY_REGISTRY: ${{ vars.ARTIFACTORY_REGISTRY }}
-          ARTIFACTORY_DOCKER_REPOSITORY: ${{ vars.ARTIFACTORY_DOCKER_REPOSITORY }}
