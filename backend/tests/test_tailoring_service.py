@@ -1,35 +1,28 @@
 import json
-import types
+from types import SimpleNamespace
 
 import pytest
 
 from app.services import tailoring_service
 
 
-class FakeTextBlock:
-    def __init__(self, text: str):
-        self.type = "text"
-        self.text = text
-
-
-class FakeResponse:
-    def __init__(self, content):
-        self.content = content
-
-
-class FakeMessages:
+class FakeCompletions:
     def __init__(self, response_text: str):
         self._response_text = response_text
         self.last_call_kwargs = None
 
     def create(self, **kwargs):
         self.last_call_kwargs = kwargs
-        return FakeResponse([FakeTextBlock(self._response_text)])
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=self._response_text))]
+        )
 
 
-class FakeAnthropicClient:
-    def __init__(self, api_key: str, response_text: str = ""):
-        self.messages = FakeMessages(response_text)
+class FakeOpenAIClient:
+    def __init__(self, api_key: str, base_url: str, response_text: str = ""):
+        self.api_key = api_key
+        self.base_url = base_url
+        self.chat = SimpleNamespace(completions=FakeCompletions(response_text))
 
 
 @pytest.fixture
@@ -37,11 +30,13 @@ def base_resume():
     return "Cloud Infrastructure Engineer skilled in Terraform, Kubernetes, and Azure IAM/SSO."
 
 
-def _mock_anthropic(monkeypatch, response_text: str):
-    def _factory(api_key):
-        return FakeAnthropicClient(api_key, response_text)
+def _mock_openai_compatible_client(monkeypatch, response_text: str):
+    monkeypatch.setattr(tailoring_service.settings, "LLM_PROVIDER", "anthropic")
 
-    monkeypatch.setattr(tailoring_service, "Anthropic", _factory)
+    def _factory(api_key, base_url):
+        return FakeOpenAIClient(api_key, base_url, response_text)
+
+    monkeypatch.setattr(tailoring_service, "OpenAI", _factory)
 
 
 def test_tailor_resume_parses_valid_json_response(monkeypatch, base_resume):
@@ -52,7 +47,7 @@ def test_tailor_resume_parses_valid_json_response(monkeypatch, base_resume):
         "skills_order": ["terraform", "kubernetes", "azure"],
         "reasoning": "Prioritized IaC and container orchestration to match the JD.",
     }
-    _mock_anthropic(monkeypatch, json.dumps(payload))
+    _mock_openai_compatible_client(monkeypatch, json.dumps(payload))
 
     result = tailoring_service.tailor_resume(
         base_resume_text=base_resume,
@@ -75,7 +70,7 @@ def test_tailor_resume_strips_markdown_fences(monkeypatch, base_resume):
         "reasoning": "reasoning",
     }
     fenced = f"```json\n{json.dumps(payload)}\n```"
-    _mock_anthropic(monkeypatch, fenced)
+    _mock_openai_compatible_client(monkeypatch, fenced)
 
     result = tailoring_service.tailor_resume(
         base_resume_text=base_resume,
@@ -87,13 +82,16 @@ def test_tailor_resume_strips_markdown_fences(monkeypatch, base_resume):
     assert result.summary == "Summary text"
 
 
-def test_tailor_resume_raises_without_api_key(monkeypatch, base_resume):
+def test_tailor_resume_uses_fallback_without_api_key(monkeypatch, base_resume):
     monkeypatch.setattr(tailoring_service.settings, "ANTHROPIC_API_KEY", "")
+    monkeypatch.setattr(tailoring_service.settings, "LLM_PROVIDER", "anthropic")
 
-    with pytest.raises(RuntimeError):
-        tailoring_service.tailor_resume(
-            base_resume_text=base_resume,
-            job_title="Platform Engineer",
-            company="Acme",
-            job_description="JD text",
-        )
+    result = tailoring_service.tailor_resume(
+        base_resume_text=base_resume,
+        job_title="Platform Engineer",
+        company="Acme",
+        job_description="JD text",
+    )
+
+    assert result.ai_version == "fallback-v1"
+    assert base_resume in result.tailored_resume_text
