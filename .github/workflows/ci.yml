@@ -17,9 +17,12 @@ jobs:
     name: Checks and image build
     runs-on: self-hosted
     timeout-minutes: 30
+    env:
+      DOCKER_CONFIG: ${{ runner.temp }}/docker-config
     steps:
       - name: Repair workspace ownership from previous runs
         run: |
+          mkdir -p "$DOCKER_CONFIG"
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
             alpine:3.21 \
@@ -104,7 +107,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -v "$GITHUB_WORKSPACE:/usr/src" -w /usr/src \
             -e SONAR_HOST_URL -e SONAR_TOKEN -e SONAR_USER_HOME=/tmp/sonar \
-            sonarsource/sonar-scanner-cli:8.0.1 \
+            sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0 \
             -Dsonar.qualitygate.wait=false \
             -Dsonar.projectVersion="$GITHUB_SHA" \
             2>&1 | tee ci-artifacts/sonarqube/checks.log
