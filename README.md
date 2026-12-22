@@ -97,12 +97,11 @@ compilation checks, and a GitLeaks secret scan in short lived Docker
 containers. It archives check logs, the GitLeaks JSON report, and the backend
 JUnit report under `ci-artifacts/`, then builds the backend and frontend Docker
 images only after all checks pass. The pipeline removes its check containers
-on success, failure, or interruption. The GitLeaks scan examines the Git
-history available in the Jenkins checkout; configure Jenkins for a full clone
-if the scan needs to cover all repository history.
+on success, failure, or interruption. GitLeaks scans only the latest commit's
+diff in each pipeline, not the full Git history.
 
 The equivalent GitHub Actions workflow is `.github/workflows/ci.yml`. It runs
-on pushes, pull requests, or manual dispatch, scans full Git history, and
+on pushes, pull requests, or manual dispatch, scans the latest commit, and
 uploads the check logs and reports as a workflow artifact (kept for 14 days).
 It builds both Docker images after the check stages run and pushes them to
 JFrog Artifactory on pushes to `main`. Pull requests and manual runs build but

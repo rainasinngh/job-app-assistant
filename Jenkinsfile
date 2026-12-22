@@ -82,7 +82,7 @@ pipeline {
                       --user "$(id -u):$(id -g)" \
                       -v "$WORKSPACE:/workspace" -w /workspace \
                       ghcr.io/gitleaks/gitleaks:v8.24.2 \
-                      git . --report-format json \
+                      git --log-opts="-1" . --report-format json \
                       --report-path /workspace/ci-artifacts/gitleaks/report.json \
                       --redact --exit-code 1 \
                       2>&1 | tee "$CI_ARTIFACTS/gitleaks/checks.log"

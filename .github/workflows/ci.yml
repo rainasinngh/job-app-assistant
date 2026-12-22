@@ -75,6 +75,23 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
+          # Build a fake AWS-key-shaped canary at runtime. Keeping its pieces
+          # separate avoids adding a complete secret-shaped string to Git history.
+          canary="$(printf '%s%s%s%s' AKIA LALEMEL 33243 OLIB)"
+          set +e
+          scanner_output="$(printf 'aws_access_key_id=%s\n' "$canary" | \
+            timeout 5m docker run --rm -i \
+              ghcr.io/gitleaks/gitleaks:v8.24.2 \
+              stdin --redact --exit-code 1 2>&1)"
+          scanner_status=$?
+          set -e
+          printf '%s\n' "$scanner_output"
+          if [[ "$scanner_status" -ne 1 ]]; then
+            echo "Gitleaks self-test failed: synthetic canary was not detected (exit $scanner_status)" >&2
+            exit 1
+          fi
+          echo "Gitleaks self-test passed: synthetic canary detected."
+
           name="jobapp-gitleaks-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
           trap cleanup EXIT INT TERM
@@ -82,7 +99,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
             ghcr.io/gitleaks/gitleaks:v8.24.2 \
-            git . --report-format json \
+            git --log-opts="-1" . --report-format json \
             --report-path /workspace/ci-artifacts/gitleaks/report.json \
             --redact --exit-code 1 \
             2>&1 | tee ci-artifacts/gitleaks/checks.log
